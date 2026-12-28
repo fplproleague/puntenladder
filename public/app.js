@@ -8,6 +8,7 @@ const params = new URLSearchParams(location.search);
 const phone = matchMedia('(max-width: 800px)');
 let history_ = [];
 let day = null;
+let follow = params.get('club');
 let theme = params.get('thema') || localStorage.getItem('thema') || 'licht';
 if (theme !== 'donker') theme = 'licht';
 
@@ -34,15 +35,54 @@ async function loadAssets(codes) {
 const current = () => history_.find(s => s.day === day);
 const inVideo = () => document.body.classList.contains('video');
 const poster = (format, forFile) => drawPoster(current(), {
-  theme, format, logo: code => logos[code], style: forFile ? `<style>${fontCss}</style>` : '',
+  theme, format, follow, season: history_, logo: code => logos[code], style: forFile ? `<style>${fontCss}</style>` : '',
 });
+
+// Laat de plaatjes van hun vorige plek naar hun nieuwe schuiven.
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+function draw(format) {
+  const before = new Map([...$('stage').querySelectorAll('[data-club]')].map(g => [g.dataset.club, g.dataset]));
+  const sameFormat = $('stage').dataset.format === format;
+  const focused = document.activeElement?.dataset?.club;
+  $('stage').innerHTML = poster(format).svg;
+  $('stage').dataset.format = format;
+  if (focused) $('stage').querySelector(`[data-club="${focused}"]`)?.focus();
+  if (!sameFormat || calm.matches) return;
+  for (const g of $('stage').querySelectorAll('[data-club]')) {
+    const old = before.get(g.dataset.club);
+    if (!old) continue;
+    const dx = old.x - g.dataset.x;
+    const dy = old.y - g.dataset.y;
+    if (dx || dy) g.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, 0)' }], { duration: 900, easing: 'ease-in-out' });
+  }
+}
+
+// Speelt het seizoen af, speeldag per speeldag.
+let timer = null;
+function stop() {
+  clearInterval(timer);
+  timer = null;
+  $('play').textContent = '▶ Speel seizoen';
+}
+function play() {
+  if (timer) return stop();
+  if (history_.length < 2) return;
+  if (current() === history_.at(-1)) { day = history_[0].day; show(); }
+  $('play').textContent = '❚❚ Pauze';
+  timer = setInterval(() => { go(1); if (current() === history_.at(-1)) stop(); }, 1400);
+}
+
+function toggleFollow(code) {
+  follow = follow === code ? null : code;
+  show();
+}
 
 function show() {
   document.documentElement.dataset.theme = theme;
   $('theme').innerHTML = theme === 'donker' ? SUN : MOON;
   $('theme').title = $('theme').ariaLabel = theme === 'donker' ? 'Licht thema' : 'Donker thema';
   if (!current()) return;
-  $('stage').innerHTML = poster(phone.matches && !inVideo() ? 'staand' : 'breed').svg;
+  draw(phone.matches && !inVideo() ? 'staand' : 'breed');
   const i = history_.indexOf(current());
   $('day').value = day;
   $('slider').value = i + 1;
@@ -52,6 +92,7 @@ function show() {
   // Bij de laatste speeldag geen nummer in de link: zo blijft een gedeelde link altijd actueel.
   if (i === history_.length - 1) url.searchParams.delete('speeldag'); else url.searchParams.set('speeldag', day);
   url.searchParams.delete('thema');
+  if (follow) url.searchParams.set('club', follow); else url.searchParams.delete('club');
   history.replaceState(null, '', url);
 }
 
@@ -87,20 +128,29 @@ function setVideo(on) {
   show();
 }
 
-$('prev').onclick = () => go(-1);
-$('next').onclick = () => go(1);
-$('day').onchange = e => { day = Number(e.target.value); show(); };
-$('slider').oninput = e => { day = history_[e.target.value - 1].day; show(); };
+$('prev').onclick = () => { stop(); go(-1); };
+$('next').onclick = () => { stop(); go(1); };
+$('day').onchange = e => { stop(); day = Number(e.target.value); show(); };
+$('slider').oninput = e => { stop(); day = history_[e.target.value - 1].day; show(); };
+$('play').onclick = play;
 $('theme').onclick = () => { theme = theme === 'donker' ? 'licht' : 'donker'; localStorage.setItem('thema', theme); show(); };
 $('video').onclick = () => setVideo(true);
 $('dl-wide').onclick = () => download('breed');
 $('dl-tall').onclick = () => download('staand');
 // In de videoweergave: klik = volgende speeldag
-$('stage').onclick = () => { if (inVideo()) go(1); };
+// Tik op een club om ze te volgen.
+$('stage').onclick = e => {
+  const hit = e.target.closest('[data-club], [data-follow]');
+  if (hit) toggleFollow(hit.dataset.club || hit.dataset.follow);
+  else if (inVideo()) { stop(); go(1); }
+};
 addEventListener('keydown', e => {
   if (e.target.matches?.('select, input') && e.key !== 'Escape') return;
-  if (e.key === 'ArrowLeft') go(-1);
-  else if (e.key === 'ArrowRight') go(1);
+  const club = e.target.dataset?.club;
+  if (club && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleFollow(club); return; }
+  if (e.key === ' ' && !e.target.matches?.('button')) { e.preventDefault(); play(); }
+  else if (e.key === 'ArrowLeft') { stop(); go(-1); }
+  else if (e.key === 'ArrowRight') { stop(); go(1); }
   else if (e.key === 'Escape') setVideo(false);
   else if (e.key.toLowerCase() === 'd') $('theme').click();
 });
@@ -126,3 +176,8 @@ async function start() {
   }
 }
 start();
+
+// Bezoekers tellen met Vercel Web Analytics (zonder cookies), enkel op de echte site.
+if (location.hostname.endsWith('.vercel.app')) {
+  document.head.append(Object.assign(document.createElement('script'), { src: '/_vercel/insights/script.js', defer: true }));
+}

@@ -57,7 +57,7 @@ export function layout(table, unit, minGap, cols, cardH) {
 }
 
 // snapshot: { day, date, complete, table }; format: 'staand' of 'breed' (16:9)
-export function drawPoster(snapshot, { theme, format, logo, style = '' }) {
+export function drawPoster(snapshot, { theme, format, logo, style = '', follow = null, season = [] }) {
   const c = THEMES[theme];
   const wide = format === 'breed';
   const W = wide ? 1920 : 1340;
@@ -76,7 +76,8 @@ export function drawPoster(snapshot, { theme, format, logo, style = '' }) {
   let plan = layout(snapshot.table, unit, minGap, cols, cardH);
   while (wide && plan.height > room && unit > 4) { unit -= 0.5; plan = layout(snapshot.table, unit, minGap, cols, cardH); }
   const squeeze = wide ? Math.min(1, room / plan.height) : 1;
-  const H = wide ? 1080 : top + plan.height + 340;
+  const followed = snapshot.table.find(r => r.code === follow);
+  const H = wide ? 1080 : top + plan.height + 340 + (followed ? 330 : 0);
 
   let o = '';
   const half0 = cardH / 2 + 6;
@@ -142,7 +143,9 @@ export function drawPoster(snapshot, { theme, format, logo, style = '' }) {
     const x = x0 + lane * (cardW + colGap);
     const z = zone(row.pos);
     const tilt = (wobble(row.pos * 13) * (wide ? 0.5 : 0.7)).toFixed(2); // magneetjes hangen nooit kaarsrecht
+    o += `<g data-club="${row.code}" data-x="${x}" data-y="${y}" tabindex="0" role="button" aria-label="Volg ${name}" cursor="pointer"${followed && followed !== row ? ' opacity="0.35"' : ''}>`;
     o += `<g transform="rotate(${tilt} ${x + cardW / 2} ${y})">`;
+    if (followed === row) rect(x - 6, y - half - 6, cardW + 12, cardH + 12, 'none', 9, `stroke="${c.red}" stroke-width="6"`);
     rect(x + 3, y - half + 4, cardW, cardH, '#000000', 5, 'opacity="0.22"');
     rect(x, y - half, cardW, cardH, plate, 5, `stroke="#11131a" stroke-width="1.5"`);
     if (stripe) rect(x + 44, y + half - 6, cardW - 45, 5, stripe);
@@ -159,15 +162,40 @@ export function drawPoster(snapshot, { theme, format, logo, style = '' }) {
       o += `<path d="${row.move > 0 ? `M${a} ${y + 6}L${a + 8} ${y - 8}L${a + 16} ${y + 6}Z` : `M${a} ${y - 6}L${a + 8} ${y + 8}L${a + 16} ${y - 6}Z`}" fill="${color}"/>`;
       text(mx + (wide ? 37 : 42), y + 10, Math.abs(row.move), 29, color, { anchor: 'middle', cond: true });
     } else rect(mx + bw / 2 - 10, y - 2, 20, 4, ink, 2, 'opacity="0.55"');
-    o += '</g>';
+    o += '</g></g>';
   }
   o += '</g>';
+
+  // de weg van de gevolgde club: zijn plaats na elke speeldag
+  const chart = (bx, by, w, h) => {
+    const path = season.filter(s => s.day <= snapshot.day).map(s => ({ day: s.day, pos: s.table.find(r => r.code === follow).pos }));
+    const best = Math.min(...path.map(p => p.pos));
+    const worst = Math.max(...path.map(p => p.pos));
+    rect(bx, by, w, h, c.card, 10, 'stroke="#11131a" stroke-width="1.5"');
+    o += `<g data-follow="${follow}" cursor="pointer">`;
+    text(bx + 24, by + 40, CLUBS[follow][0], 30, c.text, { cond: true });
+    text(bx + w - 20, by + 40, '✕', 24, c.text, { anchor: 'end', weight: 700 });
+    o += '</g>';
+    text(bx + 24, by + 68, `Nu ${followed.pos}e met ${followed.points} ptn · hoogst ${best}e, laagst ${worst}e`, 17, c.text);
+    const left = bx + 52, right = bx + w - 24, up = by + 92, down = by + h - 30;
+    const px = i => (path.length > 1 ? left + (right - left) * i / (path.length - 1) : (left + right) / 2);
+    const py = pos => up + (down - up) * (pos - 1) / 17;
+    for (const pos of [1, 6, 12, 18]) {
+      o += `<path d="M${left} ${py(pos)}H${right}" stroke="${c.line}" stroke-width="1" opacity="0.35"/>`;
+      text(left - 12, py(pos) + 5, pos, 15, c.text, { anchor: 'end' });
+    }
+    o += `<path d="${path.map((p, i) => `${i ? 'L' : 'M'}${px(i)} ${py(p.pos)}`).join('')}" fill="none" stroke="${c.red}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`;
+    path.forEach((p, i) => { o += `<circle cx="${px(i)}" cy="${py(p.pos)}" r="${i === path.length - 1 ? 7 : 3.5}" fill="${c.red}"/>`; });
+    text(left, by + h - 8, `speeldag ${path[0].day}`, 14, c.text);
+    text(right, by + h - 8, `speeldag ${path.at(-1).day}`, 14, c.text, { anchor: 'end' });
+  };
 
   // legende op een wit briefje
   const deducted = snapshot.table.filter(r => r.deducted);
   const note = deducted.map(r => `* ${CLUBS[r.code][0]}: ${r.deducted} punt in mindering`).join('  ');
   const arrows = (x, y) => { o += `<path d="M${x} ${y + 2}L${x + 9} ${y - 13}L${x + 18} ${y + 2}Z" fill="#0f8a3b"/><path d="M${x + 24} ${y - 13}L${x + 33} ${y + 2}L${x + 42} ${y - 13}Z" fill="#d8121f"/>`; };
-  if (wide) {
+  if (wide && followed) chart(1492, 620, 388, 340);
+  else if (wide) {
     const lx = 1492;
     const ly = 650;
     rect(lx, ly, 388, note ? 286 : 250, c.card, 10, 'stroke="#11131a" stroke-width="1.5"');
@@ -190,6 +218,7 @@ export function drawPoster(snapshot, { theme, format, logo, style = '' }) {
     arrows(56, ly + 46);
     text(110, ly + 46, 'Plaatsen gestegen of gezakt', 20, c.text);
     if (note) text(56, ly + 84, note, 19, c.text);
+    if (followed) chart(edge - 14, ly + 128, W - (edge - 14) * 2, 300);
   }
 
   // gras onderaan
