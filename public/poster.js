@@ -56,28 +56,30 @@ export function layout(table, unit, minGap, cols, cardH) {
   return { rows, cards, height: y };
 }
 
-// snapshot: { day, date, complete, table }; format: 'staand' of 'breed' (16:9)
+// snapshot: { day, date, complete, table }; format: 'staand', 'breed' (16:9) of 'gsm' (smal scherm, niet om te downloaden)
 export function drawPoster(snapshot, { theme, format, logo, style = '', follow = null, season = [] }) {
   const c = THEMES[theme];
   const wide = format === 'breed';
-  const W = wide ? 1920 : 1340;
-  const top = wide ? 52 : 350;
-  const cardH = wide ? 40 : 42;
-  const cols = wide ? 4 : 3;
+  // op een gsm: smaller blad met twee kolommen, zodat alles groter op het scherm staat
+  const mobile = format === 'gsm';
+  const W = wide ? 1920 : mobile ? 888 : 1340;
+  const top = wide ? 52 : mobile ? 300 : 350;
+  const cardH = wide ? 40 : mobile ? 52 : 42;
+  const cols = wide ? 4 : mobile ? 2 : 3;
   const cardW = wide ? 318 : 360;
   const colGap = wide ? 8 : 14;
-  const x0 = wide ? 166 : 196;
-  const axis = wide ? 122 : 158;
-  const minGap = wide ? 46 : 52;
+  const x0 = wide ? 166 : mobile ? 138 : 196;
+  const axis = wide ? 122 : mobile ? 100 : 158;
+  const minGap = wide ? 46 : mobile ? 60 : 52;
 
   // breed: alles moet in 1080 px passen; staand: de hoogte groeit mee
   const room = 960;
-  let unit = wide ? 110 : 40;
+  let unit = wide ? 110 : mobile ? 29 : 40;
   let plan = layout(snapshot.table, unit, minGap, cols, cardH);
   while (wide && plan.height > room && unit > 4) { unit -= 0.5; plan = layout(snapshot.table, unit, minGap, cols, cardH); }
   const squeeze = wide ? Math.min(1, room / plan.height) : 1;
   const followed = snapshot.table.find(r => r.code === follow);
-  const H = wide ? 1080 : top + plan.height + 340 + (followed ? 330 : 0);
+  const H = wide ? 1080 : mobile ? top + plan.height + 380 + (followed ? 480 : 0) : top + plan.height + 340 + (followed ? 330 : 0);
 
   let o = '';
   const half0 = cardH / 2 + 6;
@@ -95,7 +97,7 @@ export function drawPoster(snapshot, { theme, format, logo, style = '', follow =
   for (let gy = 20, i = 0; gy < H; gy += 46, i++) grid += `M0 ${gy + wobble(i + 9) * 3}Q${W / 2} ${gy + wobble(i + 50) * 9} ${W} ${gy + wobble(i + 90) * 3}`;
   o += `<path d="${grid}" fill="none" stroke="${c.grid}" stroke-width="1.6" opacity="0.45"/>`;
 
-  const edge = wide ? 50 : 56;
+  const edge = wide ? 50 : mobile ? 30 : 56;
   // groene verfstrook met de speeldag
   // de letters worden kleiner als de strook anders rechts van de afbeelding zou vallen
   const banner = (bx, by0, maxSize) => {
@@ -117,6 +119,12 @@ export function drawPoster(snapshot, { theme, format, logo, style = '', follow =
     if (forWhom) text(px, 140 + size * 2, forWhom, 30, c.muted, { cond: true, ls: 2 });
     banner(px, 170 + size * 2, 36);
     text(px, 280 + size * 2, date, 24, c.muted, { weight: 700 });
+  } else if (mobile) {
+    const size = Math.min(92, 92 * (W - edge * 2) / handWidth('DE PUNTENLADDER', 92));
+    o += hand(edge - 8, 108, 'DE PUNTENLADDER', size, c.red);
+    if (forWhom) text(edge - 8, 154, forWhom, 36, c.muted, { cond: true, ls: 2 });
+    banner(edge - 8, 172, 40);
+    text(W - 20, 228, date, 30, c.muted, { anchor: 'end', weight: 700 });
   } else {
     o += hand(edge, 150, 'DE PUNTENLADDER', 92, c.red);
     if (forWhom) text(edge, 196, forWhom, 32, c.muted, { cond: true, ls: 2 });
@@ -129,7 +137,7 @@ export function drawPoster(snapshot, { theme, format, logo, style = '', follow =
   rect(edge - 14, -half0, axis - edge + 30, plan.height + half0 * 2, c.strip, 8);
   for (const r of plan.rows) {
     if (r.used) {
-      o += hand(axis - 6, r.y + (wide ? 11 : 14), String(r.points), wide ? 22 : 29, '#ffffff', { anchor: 'end', weight: 0.17, jitter: 0.18 });
+      o += hand(axis - 6, r.y + (wide ? 11 : mobile ? 17 : 14), String(r.points), wide ? 22 : mobile ? 34 : 29, '#ffffff', { anchor: 'end', weight: 0.17, jitter: 0.18 });
       rect(axis + 16, r.y - 1.5, x0 - axis - 16, 3, c.line);
     } else o += `<circle cx="${axis - 20}" cy="${r.y}" r="3" fill="#6c7683"/>`;
   }
@@ -154,7 +162,7 @@ export function drawPoster(snapshot, { theme, format, logo, style = '', follow =
     rect(x, y - half, 44, cardH, z ? z.color : '#e8e9e4', 5);
     text(x + 22, y + 10, String(row.pos).padStart(2, '0'), 27, z ? z.ink : '#11131a', { anchor: 'middle', cond: true });
     o += `<circle cx="${x + 68}" cy="${y}" r="18" fill="#fff"/><image x="${x + 54}" y="${y - 14}" width="28" height="28" href="${logo(row.code)}"/>`;
-    text(x + 94, y + (wide ? 8 : 9), name + (row.deducted ? '*' : ''), wide ? 25 : 29, ink, { cond: true, ls: 0.5 });
+    text(x + 94, y + (wide ? 8 : mobile ? 11 : 9), name + (row.deducted ? '*' : ''), wide ? 25 : mobile ? 31 : 29, ink, { cond: true, ls: 0.5 });
     const bw = wide ? 52 : 58;
     const mx = x + cardW - bw - 7;
     if (row.move) {
@@ -196,7 +204,25 @@ export function drawPoster(snapshot, { theme, format, logo, style = '', follow =
   const deducted = snapshot.table.filter(r => r.deducted);
   const note = deducted.map(r => `* ${CLUBS[r.code][0]}: ${r.deducted} punt in mindering`).join('  ');
   const arrows = (x, y) => { o += `<path d="M${x} ${y + 2}L${x + 9} ${y - 13}L${x + 18} ${y + 2}Z" fill="#0f8a3b"/><path d="M${x + 24} ${y - 13}L${x + 33} ${y + 2}L${x + 42} ${y - 13}Z" fill="#d8121f"/>`; };
-  if (wide && followed) chart(1492, 620, 388, 340);
+  if (mobile) {
+    const ly = top + plan.height + 56;
+    rect(edge - 14, ly, W - (edge - 14) * 2, note ? 222 : 182, c.card, 10, 'stroke="#11131a" stroke-width="1.5"');
+    const items = [...ZONES.map(z => z.label), 'Gestegen of gezakt'];
+    items.forEach((label, i) => {
+      const x = edge + 8 + (i % 2) * 392;
+      const y = ly + 44 + Math.floor(i / 2) * 52;
+      if (ZONES[i]) rect(x, y - 21, 26, 26, ZONES[i].color, 5);
+      else arrows(x - 8, y);
+      text(x + (ZONES[i] ? 40 : 46), y, label, 27, c.text);
+    });
+    if (note) text(edge + 8, ly + 200, note, 24, c.text);
+    // de grafiek vergroot, anders is ze op een gsm niet leesbaar
+    if (followed) {
+      o += `<g data-chart transform="translate(${edge - 14} ${ly + 244}) scale(1.6)">`;
+      chart(0, 0, (W - (edge - 14) * 2) / 1.6, 270);
+      o += '</g>';
+    }
+  } else if (wide && followed) chart(1492, 620, 388, 340);
   else if (wide) {
     const lx = 1492;
     const ly = 650;
@@ -232,9 +258,9 @@ export function drawPoster(snapshot, { theme, format, logo, style = '', follow =
   o += `<path d="${grass}" fill="none" stroke="${c.blade}" stroke-width="5" stroke-linecap="round"/>`;
 
   // naam van de maker in de hoek rechtsonder
-  const mw = wide ? 230 : 260;
+  const mw = wide ? 230 : mobile ? 300 : 260;
   rect(W - mw - 36, H - (wide ? 88 : 104), mw, wide ? 40 : 46, c.card, 23, 'stroke="#11131a" stroke-width="1.5"');
-  text(W - mw / 2 - 36, H - (wide ? 61 : 73), MAKER, wide ? 22 : 26, c.text, { anchor: 'middle', weight: 700 });
+  text(W - mw / 2 - 36, H - (wide ? 61 : 73), MAKER, wide ? 22 : mobile ? 30 : 26, c.text, { anchor: 'middle', weight: 700 });
 
   return { width: W, height: Math.round(H), svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${Math.round(H)}" viewBox="0 0 ${W} ${Math.round(H)}">${style}${o}</svg>` };
 }

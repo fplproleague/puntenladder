@@ -57,7 +57,7 @@ test('grote kloven blijven in verhouding', () => {
 
 test('de groene strook valt nooit buiten de afbeelding', () => {
   const table = [{ code: 'USG', pos: 1, points: 3, played: 1, gd: 1, deducted: 0, move: 0 }];
-  for (const format of ['breed', 'staand']) for (const complete of [true, false]) {
+  for (const format of ['breed', 'staand', 'gsm']) for (const complete of [true, false]) {
     const { svg, width } = drawPoster({ day: 34, date: '2027-04-01', complete, table }, { theme: 'licht', format, logo: () => '' });
     const banner = /<path d="M([^"]*)Z" fill="#55b41f"/.exec(svg)[1];
     const right = Math.max(...banner.split('L').map(p => Number(p.split(' ')[0])));

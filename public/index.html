@@ -2,7 +2,7 @@
 <html lang="nl">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>De puntenladder — Jupiler Pro League</title>
   <meta name="description" content="De stand van de Jupiler Pro League als ladder: zie in één oogopslag het puntenverschil, per speeldag.">
   <meta property="og:type" content="website">
@@ -25,8 +25,9 @@
       <button id="next" type="button" aria-label="Volgende speeldag">›</button>
     </div>
     <input id="slider" type="range" min="1" step="1" aria-label="Kies een speeldag">
-    <div class="actions">
-      <button id="play" class="round wide" type="button" title="Speel het seizoen af (spatiebalk)">▶ Speel seizoen</button>
+    <button id="play" class="round wide" type="button" title="Speel het seizoen af (spatiebalk)" aria-label="Speel seizoen">▶<span class="long"> Speel seizoen</span></button>
+    <button id="more" class="round" type="button" aria-label="Meer opties" aria-expanded="false" aria-controls="actions">⋯</button>
+    <div id="actions" class="actions">
       <button id="video" class="primary" type="button">▶ Videoweergave</button>
       <div class="group">
         <span>Download</span>

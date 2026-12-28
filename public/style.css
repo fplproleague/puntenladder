@@ -31,9 +31,34 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px s
 body.video #stage, #stage:fullscreen { position: fixed; inset: 0; z-index: 10; padding: 0; background: var(--bg); }
 body.video #stage svg { width: 100%; height: 100%; border-radius: 0; }
 
+#more { display: none; }
+
 footer { padding: 4px 16px 8px; text-align: center; font-size: 13px; }
 footer a { color: inherit; font-weight: 700; }
 
-.round.wide { width: auto; padding: 0 18px; font-size: inherit; }
+.round.wide { display: block; white-space: nowrap; width: auto; padding: 0 18px; font-size: inherit; }
 #stage [data-club]:focus { outline: none; }
 #stage [data-club]:focus-visible { outline: 3px solid var(--accent); }
+
+/* gsm: de ladder bovenaan, de knoppen in één compacte balk onderaan, binnen duimbereik */
+@media (max-width: 800px) {
+  body { display: flex; flex-direction: column; }
+  #stage { flex: 1; padding: 6px 6px 8px; }
+  footer { padding: 0 16px 12px; }
+  .bar { order: 1; position: sticky; bottom: 0; z-index: 5; gap: 4px 8px; flex-wrap: wrap;
+    padding: 4px 10px calc(8px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1.5px solid var(--edge); }
+  #slider { order: -1; flex-basis: 100%; height: 28px; margin: 0; }
+  .days { flex: 1; justify-content: space-between; }
+  .days button { width: 44px; height: 42px; }
+  .round, .round.wide, #more { display: grid; place-items: center; width: 48px; height: 48px; padding: 0; font-size: 18px; }
+  .long { display: none; }
+  .actions { display: none; position: absolute; right: 10px; bottom: calc(100% + 8px); flex-direction: column; align-items: stretch;
+    width: 240px; padding: 10px; background: var(--card); border: 1.5px solid var(--edge); border-radius: 18px; box-shadow: 0 8px 24px rgb(0 0 0 / .25); }
+  .actions.open { display: flex; }
+  .actions .group { flex-wrap: wrap; justify-content: center; border-radius: 18px; }
+  .actions .group span { flex-basis: 100%; text-align: center; padding-top: 4px; }
+  .actions .group button { flex: 1; height: 44px; }
+  .actions .primary { height: 48px; }
+  .actions #theme { display: flex; justify-content: center; align-items: center; gap: 8px; width: auto; border-radius: 999px; font-size: inherit; }
+  .actions #theme::after { content: attr(aria-label); }
+}

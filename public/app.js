@@ -57,24 +57,32 @@ function draw(format) {
   }
 }
 
+// Op een gsm blijft van de afspeelknop enkel het teken over.
+const playLabel = (sign, label) => {
+  $('play').innerHTML = `${sign}<span class="long"> ${label}</span>`;
+  $('play').ariaLabel = label;
+};
+
 // Speelt het seizoen af, speeldag per speeldag.
 let timer = null;
 function stop() {
   clearInterval(timer);
   timer = null;
-  $('play').textContent = '▶ Speel seizoen';
+  playLabel('▶', 'Speel seizoen');
 }
 function play() {
   if (timer) return stop();
   if (history_.length < 2) return;
   if (current() === history_.at(-1)) { day = history_[0].day; show(); }
-  $('play').textContent = '❚❚ Pauze';
+  playLabel('❚❚', 'Pauze');
   timer = setInterval(() => { go(1); if (current() === history_.at(-1)) stop(); }, 1400);
 }
 
 function toggleFollow(code) {
   follow = follow === code ? null : code;
   show();
+  // op een gsm staat de grafiek onder de ladder: scroll ernaartoe
+  if (follow && phone.matches) $('stage').querySelector('[data-chart]')?.scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth', block: 'nearest' });
 }
 
 function show() {
@@ -82,7 +90,7 @@ function show() {
   $('theme').innerHTML = theme === 'donker' ? SUN : MOON;
   $('theme').title = $('theme').ariaLabel = theme === 'donker' ? 'Licht thema' : 'Donker thema';
   if (!current()) return;
-  draw(phone.matches && !inVideo() ? 'staand' : 'breed');
+  draw(phone.matches && !inVideo() ? 'gsm' : 'breed');
   const i = history_.indexOf(current());
   $('day').value = day;
   $('slider').value = i + 1;
@@ -137,6 +145,13 @@ $('theme').onclick = () => { theme = theme === 'donker' ? 'licht' : 'donker'; lo
 $('video').onclick = () => setVideo(true);
 $('dl-wide').onclick = () => download('breed');
 $('dl-tall').onclick = () => download('staand');
+// Op een gsm zitten download, video en thema in een uitklapmenu.
+const menu = open => {
+  $('actions').classList.toggle('open', open);
+  $('more').setAttribute('aria-expanded', open);
+};
+$('more').onclick = () => menu(!$('actions').classList.contains('open'));
+addEventListener('click', e => { if (!e.target.closest('#more') && (!e.target.closest('#actions') || e.target.closest('button'))) menu(false); });
 // In de videoweergave: klik = volgende speeldag
 // Tik op een club om ze te volgen.
 $('stage').onclick = e => {
@@ -151,7 +166,7 @@ addEventListener('keydown', e => {
   if (e.key === ' ' && !e.target.matches?.('button')) { e.preventDefault(); play(); }
   else if (e.key === 'ArrowLeft') { stop(); go(-1); }
   else if (e.key === 'ArrowRight') { stop(); go(1); }
-  else if (e.key === 'Escape') setVideo(false);
+  else if (e.key === 'Escape') { menu(false); setVideo(false); }
   else if (e.key.toLowerCase() === 'd') $('theme').click();
 });
 addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && inVideo()) setVideo(false); });
