@@ -32,39 +32,28 @@ const zone = pos => ZONES.find(z => pos >= z.from && pos <= z.to);
 
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
-// Plaatst elke club op de hoogte van zijn punten. Kaarten die elkaar zouden raken, komen naast elkaar.
-// Is er geen kolom meer vrij, dan schuift alles eronder mee, zodat de punten links altijd blijven kloppen.
-export function layout(table, step, cols, cardH) {
-  const max = Math.max(...table.map(r => r.points));
-  const min = Math.min(...table.map(r => r.points));
-  const lanes = new Array(cols).fill(-Infinity); // onderkant per kolom
+// Zet de puntenaantallen onder elkaar. Elk punt verschil is `unit` hoog; alleen een heel klein verschil
+// krijgt minstens `minGap`, zodat de cijfers en de plaatjes nooit op elkaar kruipen. Grote kloven blijven zo
+// in verhouding. Meer clubs dan kolommen op hetzelfde aantal punten komen op een extra rij.
+export function layout(table, unit, minGap, cols, cardH) {
+  const points = [...new Set(table.map(r => r.points))].sort((a, b) => b - a);
   const rows = [];
   const cards = [];
-  const gap = 4;
-  let extra = 0;
-  for (let p = max; p >= min; p--) {
+  let y = 0;
+  points.forEach((p, i) => {
     const group = table.filter(r => r.points === p);
-    let y = (max - p) * step + extra;
-    if (group.length) {
-      const need = Math.min(group.length, cols);
-      const free = [...lanes].sort((a, b) => a - b)[need - 1] + gap + cardH / 2;
-      if (free > y) { extra += free - y; y = free; }
+    if (i) {
+      const diff = points[i - 1] - p;
+      const from = y;
+      y += Math.max(minGap, diff * unit);
+      // een stipje per punt waar geen enkele club staat
+      for (let k = 1; k < diff; k++) rows.push({ points: points[i - 1] - k, y: from + (y - from) * k / diff, used: false });
     }
-    rows.push({ points: p, y, used: group.length > 0 });
-    let at = y;
-    let left = [...group];
-    while (left.length) {
-      for (let lane = 0; lane < cols && left.length; lane++) {
-        if (lanes[lane] + gap + cardH / 2 <= at) {
-          cards.push({ row: left.shift(), lane, y: at });
-          lanes[lane] = at + cardH / 2;
-        }
-      }
-      if (left.length) { at += cardH + gap; extra += cardH + gap; }
-    }
-  }
-  const height = Math.max(rows.at(-1).y, ...cards.map(c => c.y));
-  return { rows, cards, height };
+    rows.push({ points: p, y, used: true });
+    group.forEach((row, n) => cards.push({ row, lane: n % cols, y: y + Math.floor(n / cols) * (cardH + 4) }));
+    y += (Math.ceil(group.length / cols) - 1) * (cardH + 4);
+  });
+  return { rows, cards, height: y };
 }
 
 // snapshot: { day, date, complete, table }; format: 'staand' of 'breed' (16:9)
@@ -72,22 +61,22 @@ export function drawPoster(snapshot, { theme, format, logo, style = '' }) {
   const c = THEMES[theme];
   const wide = format === 'breed';
   const W = wide ? 1920 : 1340;
-  const top = wide ? 166 : 340;
+  const top = wide ? 52 : 350;
   const cardH = wide ? 40 : 42;
-  const cols = wide ? 5 : 3;
-  const cardW = wide ? 336 : 360;
+  const cols = wide ? 4 : 3;
+  const cardW = wide ? 318 : 360;
   const colGap = wide ? 8 : 14;
-  const x0 = wide ? 168 : 196;
+  const x0 = wide ? 166 : 196;
   const axis = wide ? 122 : 158;
-  const range = Math.max(1, Math.max(...snapshot.table.map(r => r.points)) - Math.min(...snapshot.table.map(r => r.points)));
+  const minGap = wide ? 46 : 52;
 
   // breed: alles moet in 1080 px passen; staand: de hoogte groeit mee
-  const room = wide ? 796 : 1660;
-  let step = Math.min(wide ? 70 : 90, Math.max(wide ? 8 : 46, room / range));
-  let plan = layout(snapshot.table, step, cols, cardH);
-  while (wide && plan.height > room && step > 8) { step -= 1; plan = layout(snapshot.table, step, cols, cardH); }
+  const room = 960;
+  let unit = wide ? 110 : 40;
+  let plan = layout(snapshot.table, unit, minGap, cols, cardH);
+  while (wide && plan.height > room && unit > 4) { unit -= 0.5; plan = layout(snapshot.table, unit, minGap, cols, cardH); }
   const squeeze = wide ? Math.min(1, room / plan.height) : 1;
-  const H = wide ? 1080 : top + plan.height + 290;
+  const H = wide ? 1080 : top + plan.height + 340;
 
   let o = '';
   const half0 = cardH / 2 + 6;
@@ -106,32 +95,40 @@ export function drawPoster(snapshot, { theme, format, logo, style = '' }) {
   o += `<path d="${grid}" fill="none" stroke="${c.grid}" stroke-width="1.6" opacity="0.45"/>`;
 
   const edge = wide ? 50 : 56;
-  const titleSize = wide ? 68 : 92;
-  o += hand(edge, wide ? 90 : 150, 'DE PUNTENLADDER', titleSize, c.red);
-  const titleW = handWidth('DE PUNTENLADDER', titleSize);
-  if (PODCAST) text(edge, wide ? 126 : 196, `VOOR DE ${PODCAST.toUpperCase()}`, wide ? 24 : 32, c.muted, { cond: true, ls: 2 });
-
   // groene verfstrook met de speeldag
-  const label = `${snapshot.complete ? 'NA' : 'TIJDENS'} SPEELDAG ${snapshot.day}`;
-  const lh = wide ? 34 : 40;
-  const bx = wide ? edge + titleW + 60 : edge;
-  const by0 = wide ? 36 : 222;
-  const bw0 = handWidth(label, lh) + 56;
-  const bh = lh + 38;
-  const edgePath = [[0, 8], [bw0 * .3, 0], [bw0 * .66, 7], [bw0, 1], [bw0 - 7, bh * .5], [bw0 + 4, bh - 4], [bw0 * .6, bh], [bw0 * .25, bh - 7], [4, bh], [9, bh * .55]];
-  o += `<path d="M${edgePath.map(([px, py]) => `${bx + px} ${by0 + py}`).join('L')}Z" fill="${c.green}"/>`;
-  o += hand(bx + 28, by0 + 19 + lh, label, lh, '#ffffff', { weight: 0.15 });
-  text(wide ? bx + bw0 + 22 : bx + bw0 + 24, by0 + bh / 2 + 8, date, wide ? 22 : 26, c.muted, { weight: 700 });
-  text(W - edge, wide ? 132 : 196, MAKER, wide ? 22 : 30, c.text, { anchor: 'end', weight: 700 });
+  const banner = (bx, by0, lh) => {
+    const label = `${snapshot.complete ? 'NA' : 'TIJDENS'} SPEELDAG ${snapshot.day}`;
+    const bw0 = handWidth(label, lh) + 56;
+    const bh = lh + 38;
+    const edgePath = [[0, 8], [bw0 * .3, 0], [bw0 * .66, 7], [bw0, 1], [bw0 - 7, bh * .5], [bw0 + 4, bh - 4], [bw0 * .6, bh], [bw0 * .25, bh - 7], [4, bh], [9, bh * .55]];
+    o += `<path d="M${edgePath.map(([px, py]) => `${bx + px} ${by0 + py}`).join('L')}Z" fill="${c.green}"/>`;
+    o += hand(bx + 28, by0 + 19 + lh, label, lh, '#ffffff', { weight: 0.15 });
+  };
+  const forWhom = PODCAST ? `VOOR DE ${PODCAST.toUpperCase()}` : '';
+  if (wide) {
+    // rechts, in de ruimte die de ladder niet gebruikt
+    const px = 1492;
+    const size = Math.min(92, 92 * 385 / handWidth('DE PUNTEN', 92));
+    o += hand(px, 60 + size, 'DE PUNTEN', size, c.red);
+    o += hand(px, 90 + size * 2, 'LADDER', size, c.red);
+    if (forWhom) text(px, 140 + size * 2, forWhom, 30, c.muted, { cond: true, ls: 2 });
+    banner(px, 170 + size * 2, 36);
+    text(px, 280 + size * 2, date, 24, c.muted, { weight: 700 });
+  } else {
+    o += hand(edge, 150, 'DE PUNTENLADDER', 92, c.red);
+    if (forWhom) text(edge, 196, forWhom, 32, c.muted, { cond: true, ls: 2 });
+    banner(edge, 222, 40);
+    text(edge + handWidth('TIJDENS SPEELDAG 16', 40) + 90, 270, date, 26, c.muted, { weight: 700 });
+  }
 
   // zwarte strook met de punten, zoals op het magneetbord
   o += `<g transform="translate(0 ${top}) scale(1 ${squeeze})">`;
   rect(edge - 14, -half0, axis - edge + 30, plan.height + half0 * 2, c.strip, 8);
   for (const r of plan.rows) {
     if (r.used) {
-      o += hand(axis - 6, r.y + (wide ? 8 : 14), String(r.points), wide ? 16 : 29, '#ffffff', { anchor: 'end', weight: 0.17, jitter: 0.18 });
+      o += hand(axis - 6, r.y + (wide ? 11 : 14), String(r.points), wide ? 22 : 29, '#ffffff', { anchor: 'end', weight: 0.17, jitter: 0.18 });
       rect(axis + 16, r.y - 1.5, x0 - axis - 16, 3, c.line);
-    } else if (step >= 18) text(axis - 8, r.y + 5, r.points, wide ? 14 : 16, '#7d8794', { anchor: 'end' });
+    } else o += `<circle cx="${axis - 20}" cy="${r.y}" r="3" fill="#6c7683"/>`;
   }
 
   const half = cardH / 2;
@@ -152,48 +149,61 @@ export function drawPoster(snapshot, { theme, format, logo, style = '' }) {
     rect(x, y - half, 44, cardH, z ? z.color : '#e8e9e4', 5);
     text(x + 22, y + 10, String(row.pos).padStart(2, '0'), 27, z ? z.ink : '#11131a', { anchor: 'middle', cond: true });
     o += `<circle cx="${x + 68}" cy="${y}" r="18" fill="#fff"/><image x="${x + 54}" y="${y - 14}" width="28" height="28" href="${logo(row.code)}"/>`;
-    text(x + 94, y + (wide ? 8 : 9), name + (row.deducted ? '*' : ''), wide ? 27 : 29, ink, { cond: true, ls: 0.5 });
-    const bw = 58;
+    text(x + 94, y + (wide ? 8 : 9), name + (row.deducted ? '*' : ''), wide ? 25 : 29, ink, { cond: true, ls: 0.5 });
+    const bw = wide ? 52 : 58;
     const mx = x + cardW - bw - 7;
     if (row.move) {
       const color = row.move > 0 ? '#0f8a3b' : '#d8121f';
       rect(mx, y - 15, bw, 30, '#ffffff', 7, 'stroke="#11131a" stroke-width="1.5"');
-      const a = mx + 8;
+      const a = mx + (wide ? 6 : 8);
       o += `<path d="${row.move > 0 ? `M${a} ${y + 6}L${a + 8} ${y - 8}L${a + 16} ${y + 6}Z` : `M${a} ${y - 6}L${a + 8} ${y + 8}L${a + 16} ${y - 6}Z`}" fill="${color}"/>`;
-      text(mx + 42, y + 10, Math.abs(row.move), 29, color, { anchor: 'middle', cond: true });
+      text(mx + (wide ? 37 : 42), y + 10, Math.abs(row.move), 29, color, { anchor: 'middle', cond: true });
     } else rect(mx + bw / 2 - 10, y - 2, 20, 4, ink, 2, 'opacity="0.55"');
     o += '</g>';
   }
   o += '</g>';
 
+  // legende op een wit briefje
+  const deducted = snapshot.table.filter(r => r.deducted);
+  const note = deducted.map(r => `* ${CLUBS[r.code][0]}: ${r.deducted} punt in mindering`).join('  ');
+  const arrows = (x, y) => { o += `<path d="M${x} ${y + 2}L${x + 9} ${y - 13}L${x + 18} ${y + 2}Z" fill="#0f8a3b"/><path d="M${x + 24} ${y - 13}L${x + 33} ${y + 2}L${x + 42} ${y - 13}Z" fill="#d8121f"/>`; };
+  if (wide) {
+    const lx = 1492;
+    const ly = 650;
+    rect(lx, ly, 388, note ? 286 : 250, c.card, 10, 'stroke="#11131a" stroke-width="1.5"');
+    ZONES.forEach((z, i) => {
+      rect(lx + 24, ly + 26 + i * 36, 20, 20, z.color, 4);
+      text(lx + 58, ly + 43 + i * 36, z.label, 21, c.text);
+    });
+    arrows(lx + 22, ly + 224);
+    text(lx + 76, ly + 224, 'Gestegen of gezakt', 21, c.text);
+    if (note) text(lx + 24, ly + 264, note, 17, c.text);
+  } else {
+    const ly = top + plan.height + 100;
+    rect(edge - 14, ly - 24, W - (edge - 14) * 2, 128, c.card, 8, 'stroke="#11131a" stroke-width="1.5"');
+    let x = edge;
+    for (const z of ZONES) {
+      rect(x, ly - 9, 18, 18, z.color, 4);
+      text(x + 26, ly + 7, z.label, 19, c.text);
+      x += 26 + z.label.length * 10 + 22;
+    }
+    arrows(56, ly + 46);
+    text(110, ly + 46, 'Plaatsen gestegen of gezakt', 20, c.text);
+    if (note) text(56, ly + 84, note, 19, c.text);
+  }
+
   // gras onderaan
   let grass = '';
   for (let gx = 4, i = 0; gx < W; gx += 13, i++) {
-    const hgt = 18 + Math.abs(wobble(i + 5)) * (wide ? 18 : 34);
+    const hgt = 14 + Math.abs(wobble(i + 5)) * (wide ? 16 : 34);
     grass += `M${gx} ${H + 4}Q${gx + wobble(i) * 4} ${H - hgt / 2} ${gx + wobble(i + 3) * 8} ${H - hgt}`;
   }
   o += `<path d="${grass}" fill="none" stroke="${c.blade}" stroke-width="5" stroke-linecap="round"/>`;
 
-  // legende op een wit briefje
-  const ly = wide ? 1012 : top + plan.height + 110;
-  rect(edge - 14, ly - 24, W - (edge - 14) * 2, wide ? 46 : 128, c.card, 8, 'stroke="#11131a" stroke-width="1.5"');
-  let x = edge;
-  for (const z of ZONES) {
-    rect(x, ly - 9, 18, 18, z.color, 4);
-    text(x + 26, ly + 7, z.label, wide ? 17 : 19, c.text);
-    x += 26 + z.label.length * (wide ? 9 : 10) + (wide ? 32 : 22);
-  }
-  const deducted = snapshot.table.filter(r => r.deducted);
-  const by = wide ? ly + 7 : ly + 46;
-  if (!wide) {
-    o += `<path d="M56 ${by + 2}L65 ${by - 13}L74 ${by + 2}Z" fill="${c.up}"/><path d="M80 ${by - 13}L89 ${by + 2}L98 ${by - 13}Z" fill="${c.down}"/>`;
-    text(110, by + 2, 'Plaatsen gestegen of gezakt', 20, c.text);
-  }
-  if (deducted.length) {
-    const note = deducted.map(r => `* ${CLUBS[r.code][0]}: ${r.deducted} punt in mindering`).join('  ');
-    if (wide) text(W - edge, by, note, 15, c.muted, { anchor: 'end' });
-    else text(56, by + 38, note, 19, c.muted);
-  }
+  // naam van de maker in de hoek rechtsonder
+  const mw = wide ? 230 : 260;
+  rect(W - mw - 36, H - (wide ? 88 : 104), mw, wide ? 40 : 46, c.card, 23, 'stroke="#11131a" stroke-width="1.5"');
+  text(W - mw / 2 - 36, H - (wide ? 61 : 73), MAKER, wide ? 22 : 26, c.text, { anchor: 'middle', weight: 700 });
 
   return { width: W, height: Math.round(H), svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${Math.round(H)}" viewBox="0 0 ${W} ${Math.round(H)}">${style}${o}</svg>` };
 }

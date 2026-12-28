@@ -1,12 +1,14 @@
 import { drawPoster } from './poster.js';
 
 const $ = id => document.getElementById(id);
+const icon = shape => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shape}</svg>`;
+const SUN = icon('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.500 1.500M17.500 17.500L19 19M5 19l1.500-1.500M17.500 6.500L19 5"/>');
+const MOON = icon('<path d="M20 14.500A8.500 8.500 0 019.500 4a8.500 8.500 0 1010.500 10.500z"/>');
 const params = new URLSearchParams(location.search);
 const phone = matchMedia('(max-width: 800px)');
 let history_ = [];
 let day = null;
-let theme = params.get('thema') || localStorage.getItem('thema')
-  || (matchMedia('(prefers-color-scheme: dark)').matches ? 'donker' : 'licht');
+let theme = params.get('thema') || localStorage.getItem('thema') || 'licht';
 if (theme !== 'donker') theme = 'licht';
 
 // Logo's en lettertypes als data-URL: nodig om er een afbeelding van te kunnen downloaden.
@@ -37,7 +39,8 @@ const poster = (format, forFile) => drawPoster(current(), {
 
 function show() {
   document.documentElement.dataset.theme = theme;
-  $('theme').textContent = theme === 'donker' ? 'Licht' : 'Donker';
+  $('theme').innerHTML = theme === 'donker' ? SUN : MOON;
+  $('theme').title = $('theme').ariaLabel = theme === 'donker' ? 'Licht thema' : 'Donker thema';
   if (!current()) return;
   $('stage').innerHTML = poster(phone.matches && !inVideo() ? 'staand' : 'breed').svg;
   const i = history_.indexOf(current());

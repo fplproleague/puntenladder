@@ -35,13 +35,22 @@ test('punten en verschuivingen', () => {
   assert.deepEqual([second.code, second.points, second.move], ['CLU', 3, -1]);
 });
 
-test('kaarten overlappen nooit, ook niet op speeldag 1', () => {
-  const table = Array.from({ length: 18 }, (_, i) => ({ code: `C${i}`, points: i < 8 ? 3 : i < 10 ? 1 : 0 }));
-  for (const cols of [3, 6]) {
-    const { cards } = layout(table, 46, cols, 42);
+test('plaatjes overlappen nooit, ook niet op speeldag 1', () => {
+  const table = Array.from({ length: 18 }, (_, i) => ({ code: `C${i}`, points: i < 8 ? 3 : i < 10 ? 2 : 0 }));
+  for (const cols of [3, 4]) {
+    const { cards } = layout(table, 20, 46, cols, 40);
     assert.equal(cards.length, 18);
     for (const a of cards) for (const b of cards) {
-      if (a !== b && a.lane === b.lane) assert.ok(Math.abs(a.y - b.y) >= 42);
+      if (a !== b && a.lane === b.lane) assert.ok(Math.abs(a.y - b.y) >= 40);
     }
   }
+});
+
+test('grote kloven blijven in verhouding', () => {
+  const table = [42, 36, 32, 31].map((points, i) => ({ code: `C${i}`, points }));
+  const { rows } = layout(table, 25, 46, 4, 40);
+  const at = p => rows.find(r => r.points === p).y;
+  assert.equal(at(36) - at(42), 150);
+  assert.equal(at(32) - at(36), 100);
+  assert.equal(at(31) - at(32), 46);
 });

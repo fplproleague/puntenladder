@@ -5,23 +5,36 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>De puntenladder — Jupiler Pro League</title>
   <meta name="description" content="De stand van de Jupiler Pro League als ladder: zie in één oogopslag het puntenverschil, per speeldag.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://puntenladder.vercel.app/">
+  <meta property="og:title" content="De puntenladder — voor de Pro League Nostiek">
+  <meta property="og:description" content="De stand van de Jupiler Pro League als ladder, per speeldag.">
+  <meta property="og:image" content="https://puntenladder.vercel.app/preview.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="bar">
-    <div class="days">
+    <div class="group days">
       <button id="prev" type="button" aria-label="Vorige speeldag">‹</button>
       <label>Speeldag <select id="day"></select></label>
       <button id="next" type="button" aria-label="Volgende speeldag">›</button>
     </div>
+    <input id="slider" type="range" min="1" step="1" aria-label="Kies een speeldag">
     <div class="actions">
-      <button id="video" type="button">Videoweergave</button>
-      <button id="dl-wide" type="button">Download liggend</button>
-      <button id="dl-tall" type="button">Download staand</button>
-      <button id="theme" type="button"></button>
+      <button id="video" class="primary" type="button">▶ Videoweergave</button>
+      <div class="group">
+        <span>Download</span>
+        <button id="dl-wide" type="button">Liggend</button>
+        <button id="dl-tall" type="button">Staand</button>
+      </div>
+      <button id="theme" class="round" type="button"></button>
     </div>
   </header>
-  <input id="slider" type="range" min="1" step="1" aria-label="Kies een speeldag">
   <main id="stage" aria-live="polite"><p>Laden…</p></main>
   <script type="module" src="app.js"></script>
 </body>

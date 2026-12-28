@@ -7,7 +7,7 @@ import ladder from './api/ladder.js';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 try { process.loadEnvFile(process.env.ENV_FILE || join(root, '.env')); } catch { console.warn('Geen .env gevonden'); }
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ttf': 'font/ttf' };
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.ttf': 'font/ttf' };
 const pub = join(root, 'public');
 
 http.createServer(async (req, res) => {
