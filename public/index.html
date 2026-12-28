@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>De puntenladder — Jupiler Pro League</title>
+  <meta name="description" content="De stand van de Jupiler Pro League als ladder: zie in één oogopslag het puntenverschil, per speeldag.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="bar">
+    <div class="days">
+      <button id="prev" type="button" aria-label="Vorige speeldag">‹</button>
+      <label>Speeldag <select id="day"></select></label>
+      <button id="next" type="button" aria-label="Volgende speeldag">›</button>
+    </div>
+    <div class="actions">
+      <button id="video" type="button">Videoweergave</button>
+      <button id="dl-wide" type="button">Download liggend</button>
+      <button id="dl-tall" type="button">Download staand</button>
+      <button id="theme" type="button"></button>
+    </div>
+  </header>
+  <input id="slider" type="range" min="1" step="1" aria-label="Kies een speeldag">
+  <main id="stage" aria-live="polite"><p>Laden…</p></main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
