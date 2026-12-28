@@ -34,8 +34,8 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
 // Zet de puntenaantallen onder elkaar. Elk punt verschil is `unit` hoog; alleen een heel klein verschil
 // krijgt minstens `minGap`, zodat de cijfers en de plaatjes nooit op elkaar kruipen. Grote kloven blijven zo
-// in verhouding. Meer clubs dan kolommen op hetzelfde aantal punten komen op een extra rij.
-export function layout(table, unit, minGap, cols, cardH) {
+// in verhouding. Clubs met evenveel punten staan altijd naast elkaar op dezelfde hoogte: dat is het idee.
+export function layout(table, unit, minGap) {
   const points = [...new Set(table.map(r => r.points))].sort((a, b) => b - a);
   const rows = [];
   const cards = [];
@@ -50,8 +50,7 @@ export function layout(table, unit, minGap, cols, cardH) {
       for (let k = 1; k < diff; k++) rows.push({ points: points[i - 1] - k, y: from + (y - from) * k / diff, used: false });
     }
     rows.push({ points: p, y, used: true });
-    group.forEach((row, n) => cards.push({ row, lane: n % cols, y: y + Math.floor(n / cols) * (cardH + 4) }));
-    y += (Math.ceil(group.length / cols) - 1) * (cardH + 4);
+    group.forEach((row, lane) => cards.push({ row, lane, count: group.length, y }));
   });
   return { rows, cards, height: y };
 }
@@ -65,7 +64,6 @@ export function drawPoster(snapshot, { theme, format, logo, style = '', follow =
   const W = wide ? 1920 : mobile ? 888 : 1340;
   const top = wide ? 52 : mobile ? 300 : 350;
   const cardH = wide ? 40 : mobile ? 52 : 42;
-  const cols = wide ? 4 : mobile ? 2 : 3;
   const cardW = wide ? 318 : 360;
   const colGap = wide ? 8 : 14;
   const x0 = wide ? 166 : mobile ? 138 : 196;
@@ -75,8 +73,8 @@ export function drawPoster(snapshot, { theme, format, logo, style = '', follow =
   // breed: alles moet in 1080 px passen; staand: de hoogte groeit mee
   const room = 960;
   let unit = wide ? 110 : mobile ? 29 : 40;
-  let plan = layout(snapshot.table, unit, minGap, cols, cardH);
-  while (wide && plan.height > room && unit > 4) { unit -= 0.5; plan = layout(snapshot.table, unit, minGap, cols, cardH); }
+  let plan = layout(snapshot.table, unit, minGap);
+  while (wide && plan.height > room && unit > 4) { unit -= 0.5; plan = layout(snapshot.table, unit, minGap); }
   const squeeze = wide ? Math.min(1, room / plan.height) : 1;
   const followed = snapshot.table.find(r => r.code === follow);
   const H = wide ? 1080 : mobile ? top + plan.height + 380 + (followed ? 480 : 0) : top + plan.height + 340 + (followed ? 330 : 0);
@@ -143,35 +141,54 @@ export function drawPoster(snapshot, { theme, format, logo, style = '', follow =
   }
 
   const half = cardH / 2;
+  // Alle clubs met evenveel punten delen de breedte van hun lijn: hoe meer het er zijn, hoe smaller het plaatje.
+  const avail = (wide ? 1468 : W - 16) - x0; // breed: rechts staat de titel
+  const size = count => {
+    const gap = count > 6 ? 4 : colGap;
+    return { gap, w: Math.min(cardW, Math.floor((avail - (count - 1) * gap) / count)) };
+  };
   // dunne lijn van het puntencijfer tot de laatste club met die punten
-  for (const r of plan.rows.filter(r => r.used)) {
-    const last = Math.max(...plan.cards.filter(k => k.row.points === r.points && k.y === r.y).map(k => k.lane));
-    rect(x0, r.y - 1, last * (cardW + colGap), 2, c.line);
+  for (const { lane, count, y } of plan.cards.filter(k => k.lane === k.count - 1)) {
+    const { w, gap } = size(count);
+    rect(x0, y - 1, lane * (w + gap), 2, c.line);
   }
-  for (const { row, lane, y } of plan.cards) {
+  const nameSize = wide ? 25 : mobile ? 31 : 29;
+  const baseline = wide ? 8 : mobile ? 11 : 9;
+  for (const { row, lane, count, y } of plan.cards) {
     const [name, plate, ink, stripe] = CLUBS[row.code];
-    const x = x0 + lane * (cardW + colGap);
+    const { w, gap } = size(count);
+    const x = x0 + lane * (w + gap);
     const z = zone(row.pos);
+    // wat er op het plaatje past: alles, de afkorting met plaats en pijl, de afkorting, of enkel het logo
+    const look = w >= cardW - 30 ? 'full' : w >= (wide ? 210 : 225) ? 'medium' : w >= 98 ? 'small' : 'logo';
+    const numbered = look === 'full' || look === 'medium';
+    const label = (look === 'full' ? name : row.code) + (row.deducted ? '*' : '');
     const tilt = (wobble(row.pos * 13) * (wide ? 0.5 : 0.7)).toFixed(2); // magneetjes hangen nooit kaarsrecht
-    o += `<g data-club="${row.code}" data-x="${x}" data-y="${y}" tabindex="0" role="button" aria-label="Volg ${name}" cursor="pointer"${followed && followed !== row ? ' opacity="0.35"' : ''}>`;
-    o += `<g transform="rotate(${tilt} ${x + cardW / 2} ${y})">`;
-    if (followed === row) rect(x - 6, y - half - 6, cardW + 12, cardH + 12, 'none', 9, `stroke="${c.red}" stroke-width="6"`);
-    rect(x + 3, y - half + 4, cardW, cardH, '#000000', 5, 'opacity="0.22"');
-    rect(x, y - half, cardW, cardH, plate, 5, `stroke="#11131a" stroke-width="1.5"`);
-    if (stripe) rect(x + 44, y + half - 6, cardW - 45, 5, stripe);
-    rect(x, y - half, 44, cardH, z ? z.color : '#e8e9e4', 5);
-    text(x + 22, y + 10, String(row.pos).padStart(2, '0'), 27, z ? z.ink : '#11131a', { anchor: 'middle', cond: true });
-    o += `<circle cx="${x + 68}" cy="${y}" r="18" fill="#fff"/><image x="${x + 54}" y="${y - 14}" width="28" height="28" href="${logo(row.code)}"/>`;
-    text(x + 94, y + (wide ? 8 : mobile ? 11 : 9), name + (row.deducted ? '*' : ''), wide ? 25 : mobile ? 31 : 29, ink, { cond: true, ls: 0.5 });
-    const bw = wide ? 52 : 58;
-    const mx = x + cardW - bw - 7;
-    if (row.move) {
-      const color = row.move > 0 ? '#0f8a3b' : '#d8121f';
-      rect(mx, y - 15, bw, 30, '#ffffff', 7, 'stroke="#11131a" stroke-width="1.5"');
-      const a = mx + (wide ? 6 : 8);
-      o += `<path d="${row.move > 0 ? `M${a} ${y + 6}L${a + 8} ${y - 8}L${a + 16} ${y + 6}Z` : `M${a} ${y - 6}L${a + 8} ${y + 8}L${a + 16} ${y - 6}Z`}" fill="${color}"/>`;
-      text(mx + (wide ? 37 : 42), y + 10, Math.abs(row.move), 29, color, { anchor: 'middle', cond: true });
-    } else rect(mx + bw / 2 - 10, y - 2, 20, 4, ink, 2, 'opacity="0.55"');
+    o += `<g data-club="${row.code}" data-x="${x}" data-y="${y}" data-w="${w}" tabindex="0" role="button" aria-label="Volg ${name}" cursor="pointer"${followed && followed !== row ? ' opacity="0.35"' : ''}>`;
+    o += `<g transform="rotate(${tilt} ${x + w / 2} ${y})">`;
+    if (followed === row) rect(x - 4, y - half - 6, w + 8, cardH + 12, 'none', 9, `stroke="${c.red}" stroke-width="6"`);
+    rect(x + 3, y - half + 4, w, cardH, '#000000', 5, 'opacity="0.22"');
+    rect(x, y - half, w, cardH, plate, 5, `stroke="#11131a" stroke-width="1.5"`);
+    if (stripe) rect(x + 4, y + half - 6, w - 8, 5, stripe);
+    if (numbered) {
+      rect(x, y - half, 44, cardH, z ? z.color : '#e8e9e4', 5);
+      text(x + 22, y + 10, String(row.pos).padStart(2, '0'), 27, z ? z.ink : '#11131a', { anchor: 'middle', cond: true });
+    } else if (z) rect(x + 3, y - half + 1, w - 6, 6, z.color, 3);
+    const cx = numbered ? x + 68 : look === 'small' ? x + 24 : x + w / 2;
+    const r = Math.min(18, w / 2 - 1);
+    o += `<circle cx="${cx}" cy="${y}" r="${r}" fill="#fff"/><image x="${cx - r * 0.78}" y="${y - r * 0.78}" width="${r * 1.56}" height="${r * 1.56}" href="${logo(row.code)}"/>`;
+    if (look !== 'logo') text(cx + 26, y + baseline, label, nameSize, ink, { cond: true, ls: 0.5 });
+    if (numbered) {
+      const bw = wide ? 52 : 58;
+      const mx = x + w - bw - 7;
+      if (row.move) {
+        const color = row.move > 0 ? '#0f8a3b' : '#d8121f';
+        rect(mx, y - 15, bw, 30, '#ffffff', 7, 'stroke="#11131a" stroke-width="1.5"');
+        const a = mx + (wide ? 6 : 8);
+        o += `<path d="${row.move > 0 ? `M${a} ${y + 6}L${a + 8} ${y - 8}L${a + 16} ${y + 6}Z` : `M${a} ${y - 6}L${a + 8} ${y + 8}L${a + 16} ${y - 6}Z`}" fill="${color}"/>`;
+        text(mx + (wide ? 37 : 42), y + 10, Math.abs(row.move), 29, color, { anchor: 'middle', cond: true });
+      } else rect(mx + bw / 2 - 10, y - 2, 20, 4, ink, 2, 'opacity="0.55"');
+    }
     o += '</g></g>';
   }
   o += '</g>';

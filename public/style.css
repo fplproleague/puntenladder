@@ -8,6 +8,7 @@ body { margin: 0; min-height: 100dvh; color: var(--text); font-family: Ladder, s
 /* knoppen die bij elkaar horen, vormen samen een blokje */
 .group { display: flex; align-items: center; background: var(--card); border: 1.5px solid var(--edge); border-radius: 999px; padding: 3px; }
 .group span, .group label { padding: 0 12px; font-weight: 700; white-space: nowrap; }
+.dl span { display: flex; align-items: center; justify-content: center; height: 36px; margin-right: 4px; border-radius: 999px; background: #2f7d14; color: #fff; }
 button, select { font: inherit; font-weight: 700; color: var(--text); background: transparent; border: 0; border-radius: 999px; padding: 0 14px; height: 36px; cursor: pointer; }
 .group button:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 10%, transparent); }
 .days button { font-size: 24px; line-height: 1; width: 40px; padding: 0; }
@@ -55,9 +56,9 @@ footer a { color: inherit; font-weight: 700; }
   .actions { display: none; position: absolute; right: 10px; bottom: calc(100% + 8px); flex-direction: column; align-items: stretch;
     width: 240px; padding: 10px; background: var(--card); border: 1.5px solid var(--edge); border-radius: 18px; box-shadow: 0 8px 24px rgb(0 0 0 / .25); }
   .actions.open { display: flex; }
-  .actions .group { flex-wrap: wrap; justify-content: center; border-radius: 18px; }
-  .actions .group span { flex-basis: 100%; text-align: center; padding-top: 4px; }
-  .actions .group button { flex: 1; height: 44px; }
+  .actions .dl { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 6px; border-radius: 18px; }
+  .actions .dl span { grid-column: 1 / -1; height: 40px; margin: 0; border-radius: 12px; }
+  .actions .dl button { height: 44px; padding: 0; border: 1.5px solid var(--edge); border-radius: 12px; }
   .actions .primary { height: 48px; }
   .actions #theme { display: flex; justify-content: center; align-items: center; gap: 8px; width: auto; border-radius: 999px; font-size: inherit; }
   .actions #theme::after { content: attr(aria-label); }

@@ -35,20 +35,27 @@ test('punten en verschuivingen', () => {
   assert.deepEqual([second.code, second.points, second.move], ['CLU', 3, -1]);
 });
 
-test('plaatjes overlappen nooit, ook niet op speeldag 1', () => {
-  const table = Array.from({ length: 18 }, (_, i) => ({ code: `C${i}`, points: i < 8 ? 3 : i < 10 ? 2 : 0 }));
-  for (const cols of [3, 4]) {
-    const { cards } = layout(table, 20, 46, cols, 40);
-    assert.equal(cards.length, 18);
-    for (const a of cards) for (const b of cards) {
-      if (a !== b && a.lane === b.lane) assert.ok(Math.abs(a.y - b.y) >= 40);
+test('evenveel punten is altijd dezelfde hoogte, en alles past naast elkaar', () => {
+  const codes = ['USG', 'CLU', 'GNT', 'AND', 'CHA', 'GNK', 'STA', 'BEV', 'LOM', 'ZWA', 'CER', 'WES', 'STV', 'OHL', 'ANT', 'KVM', 'LLV', 'KOR'];
+  for (let tied = 1; tied <= 18; tied++) {
+    const table = codes.map((code, i) => ({ code, pos: i + 1, points: i < tied ? 3 : 0, played: 1, gd: 0, deducted: 0, move: 1 }));
+    assert.equal(new Set(layout(table, 20, 46).cards.filter(k => k.row.points === 3).map(k => k.y)).size, 1);
+    for (const format of ['breed', 'staand', 'gsm']) {
+      const { svg, width } = drawPoster({ day: 1, date: '2026-08-09', complete: true, table }, { theme: 'licht', format, logo: () => '' });
+      const cards = [...svg.matchAll(/data-x="([\d.]+)" data-y="([\d.]+)" data-w="([\d.]+)"/g)].map(m => m.slice(1).map(Number));
+      assert.equal(cards.length, 18);
+      for (const [x, y, w] of cards) {
+        assert.ok(x + w <= (format === 'breed' ? 1470 : width - 14), `${format} ${tied}: valt erbuiten`);
+        assert.ok(w >= 34, `${format} ${tied}: te smal`);
+        for (const [x2, y2] of cards) if (y === y2 && x2 > x) assert.ok(x2 >= x + w, `${format} ${tied}: overlap`);
+      }
     }
   }
 });
 
 test('grote kloven blijven in verhouding', () => {
   const table = [42, 36, 32, 31].map((points, i) => ({ code: `C${i}`, points }));
-  const { rows } = layout(table, 25, 46, 4, 40);
+  const { rows } = layout(table, 25, 46);
   const at = p => rows.find(r => r.points === p).y;
   assert.equal(at(36) - at(42), 150);
   assert.equal(at(32) - at(36), 100);
