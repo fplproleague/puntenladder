@@ -97,8 +97,10 @@ export function drawPoster(snapshot, { theme, format, logo, style = '', follow =
 
   const edge = wide ? 50 : 56;
   // groene verfstrook met de speeldag
-  const banner = (bx, by0, lh) => {
+  // de letters worden kleiner als de strook anders rechts van de afbeelding zou vallen
+  const banner = (bx, by0, maxSize) => {
     const label = `${snapshot.complete ? 'NA' : 'TIJDENS'} SPEELDAG ${snapshot.day}`;
+    const lh = Math.min(maxSize, maxSize * (W - bx - 100) / handWidth(label, maxSize));
     const bw0 = handWidth(label, lh) + 56;
     const bh = lh + 38;
     const edgePath = [[0, 8], [bw0 * .3, 0], [bw0 * .66, 7], [bw0, 1], [bw0 - 7, bh * .5], [bw0 + 4, bh - 4], [bw0 * .6, bh], [bw0 * .25, bh - 7], [4, bh], [9, bh * .55]];

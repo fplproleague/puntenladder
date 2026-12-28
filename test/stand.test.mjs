@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildHistory, clubCode } from '../lib/stand.js';
-import { layout } from '../public/poster.js';
+import { drawPoster, layout } from '../public/poster.js';
 
 const at = d => Date.parse(d) / 1000;
 const match = (round, date, home, away, hg, ag, done = true) => ({ round, time: at(date), home, away, hg, ag, done });
@@ -53,4 +53,14 @@ test('grote kloven blijven in verhouding', () => {
   assert.equal(at(36) - at(42), 150);
   assert.equal(at(32) - at(36), 100);
   assert.equal(at(31) - at(32), 46);
+});
+
+test('de groene strook valt nooit buiten de afbeelding', () => {
+  const table = [{ code: 'USG', pos: 1, points: 3, played: 1, gd: 1, deducted: 0, move: 0 }];
+  for (const format of ['breed', 'staand']) for (const complete of [true, false]) {
+    const { svg, width } = drawPoster({ day: 34, date: '2027-04-01', complete, table }, { theme: 'licht', format, logo: () => '' });
+    const banner = /<path d="M([^"]*)Z" fill="#55b41f"/.exec(svg)[1];
+    const right = Math.max(...banner.split('L').map(p => Number(p.split(' ')[0])));
+    assert.ok(right <= width - 20, `${format}: ${right} > ${width}`);
+  }
 });
